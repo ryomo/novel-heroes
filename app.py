@@ -1,104 +1,247 @@
+import os
+import sys
+
+# Add src directory to Python path for Hugging Face Spaces compatibility
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+SRC_DIR = os.path.join(PROJECT_ROOT, "src")
+sys.path.insert(0, SRC_DIR)
+
+import json
+
 import gradio as gr
-import modal
-from rich.themes import DEFAULT
+from numpy import add
 
-MODAL_APP_NAME = "llm-server"
+from novel_heroes.i18n import i18n
+from novel_heroes.llm_call import LLMCall
+from novel_heroes.mcp_server import get_book_content, get_book_list
 
-DEFAULT_SYSTEM_PROMPT = (
-    "You are a friendly Chatbot. Please respond in the same language as the user."
-)
+# NOTE: In Gradio, global variables are SHARED across all users.
+# https://www.gradio.app/guides/state-in-blocks#global-state
+
+# Maximum length for book content in characters.
+# If the book is too long, it will be truncated.
+# NOTE: Gemma-3-4B has a context length of 128k in tokens
+BOOK_CONTENT_MAX_LENGTH = 300 * 1000
 
 
-def respond(
-    message,
-    history: list,
-    system_prompt,
-):
-    # Convert Gradio history to Gemma3 history
-    def gradio_to_gemma3(hist, system_prompt):
-        gemma3_hist = []
-        if not hist:
-            # Add system prompt at the beginning
-            gemma3_hist.append(
-                {"role": "system", "content": [{"type": "text", "text": system_prompt}]}
+def load_book_content(book_name, progress=gr.Progress()):
+    """Load book content and extract heroes."""
+    if not book_name:
+        return gr.Dropdown(choices=[], value=""), "Please select a book first."
+
+    progress(0.1, desc="Loading book content...")
+
+    book_content = get_book_content(book_name, BOOK_CONTENT_MAX_LENGTH)
+
+    progress(0.5, desc="Extracting heroes from the book...")
+
+    # Extract heroes using LLM
+    try:
+        call_llm = LLMCall()
+        heroes = call_llm.listup_heroes(book_content)
+
+        progress(1.0, desc="Complete!")
+
+        if heroes:
+            return (
+                book_name,
+                book_content,
+                heroes,
+                gr.Dropdown(choices=heroes, value=heroes[0]),
+                f"Successfully loaded '{book_name}' and found {len(heroes)} heroes.",
             )
-        for h in hist:
-            # Gradio: {'role': ..., 'content': ..., ...}
-            # Gemma3: {'role': ..., 'content': [{'type': 'text', 'text': ...}]}
-            if isinstance(h.get("content"), list):
-                # If already in Gemma3 format, keep as is
-                gemma3_hist.append({"role": h.get("role"), "content": h.get("content")})
-            else:
-                gemma3_hist.append(
-                    {
-                        "role": h.get("role"),
-                        "content": [{"type": "text", "text": h.get("content", "")}],
-                    }
-                )
-        # Add current user input
-        gemma3_hist.append(
-            {"role": "user", "content": [{"type": "text", "text": message}]}
+        else:
+            return (
+                book_name,
+                book_content,
+                heroes,
+                gr.Dropdown(choices=[], value=""),
+                f"Loaded '{book_name}' but no heroes were found.",
+            )
+    except Exception as e:
+        return (
+            book_name,
+            book_content,
+            heroes,
+            gr.Dropdown(choices=[], value=""),
+            f"Error extracting heroes: {str(e)}",
         )
-        return gemma3_hist
 
-    gemma_formatted_history = gradio_to_gemma3(history, system_prompt)
 
-    model = modal.Cls.from_name(MODAL_APP_NAME, "VLLMModel")()
+def custom_respond(
+    message, history, book_name, book_content, selected_hero, lang_prompt
+):
+    """Custom respond function with dynamic system prompt."""
+    if not book_name or not selected_hero:
+        yield "Please select a book and hero first."
+        return
 
-    response = ""
-    for chunk in model.generate_stream.remote_gen(gemma_formatted_history):
-        response += chunk
+    if not book_content:
+        book_content = get_book_content(book_name, BOOK_CONTENT_MAX_LENGTH)
+
+    # Generate system prompt
+    # fmt: off
+    system_prompt = (
+        f"You are {selected_hero}, a character from the book '{book_name}'. "
+        "Behave and respond according to the personality and attitude of this character. "
+        "If the character is unfriendly, respond unfriendly; if the character is kind, respond kindly. "
+        "You don't know that you are a character in a book."
+        "Below is the book content:\n\n"
+        "====================\n"
+        f"{book_content}\n"
+        "====================\n"
+        f"{lang_prompt}"
+    )
+    # fmt: on
+
+    # Call the original respond method with custom system prompt
+    call_llm = LLMCall()
+    for response in call_llm.respond(message, history, system_prompt=system_prompt):
         yield response
 
-    # Add to Gradio history
-    history.append({"role": "assistant", "content": response})
 
+def gradio_ui():
+    book_name = gr.BrowserState("")
+    heroes = gr.BrowserState([])
+    selected_hero = gr.BrowserState("")
 
-def letter_counter(word, letter) -> int:
-    """Count the occurrences of a letter in a word."""
-    return word.lower().count(letter.lower())
+    book_choices = json.loads(get_book_list())
 
+    with gr.Blocks() as demo:
 
-def reverse_text(text) -> str:
-    """Reverse the input text."""
-    return text[::-1]
+        with gr.Tab("Chat"):
+            # Title
+            with gr.Row():
+                gr.Markdown("# Novel Heroes Chatbot")
 
+            # Status
+            with gr.Row():
+                status_markdown = gr.Markdown(label="Status")
+                status_markdown.value = (
+                    # fmt: off
+                    "Welcome! "
+                    "Please select a book and push the button to load it.<br>"
+                    "⚠️**Note:** Cold start may take up to 3 minutes. Please wait patiently for the initial response."
+                    # fmt: on
+                )
 
-if gr.NO_RELOAD:
-    """
-    Skip the auto-reloading here.
-    https://www.gradio.app/guides/developing-faster-with-reload-mode#controlling-the-reload
-    """
-    pass
+            # Hidden textbox for book content
+            book_content = gr.Textbox(visible=False)
 
+            with gr.Row():
 
-with gr.Blocks() as demo:
+                with gr.Column(scale=1):
+                    # Book selection
+                    with gr.Row():
+                        book_dropdown = gr.Dropdown(
+                            label="📚 Select a Book",
+                            choices=book_choices,
+                            interactive=True,
+                        )
 
-    with gr.Tab("Chat"):
-        gr.Markdown(
-            "⚠️ **Note:** Cold start may take up to 4 minutes. Please wait patiently for the initial response."
-        )
-        gr.ChatInterface(
-            fn=respond,
-            type="messages",
-            additional_inputs=[
-                gr.Textbox(value=DEFAULT_SYSTEM_PROMPT, label="System Prompt"),
-            ],
-        )
+                    with gr.Row():
+                        load_button = gr.Button(
+                            "Load Book & Extract Heroes", variant="primary"
+                        )
 
-    with gr.Tab("Letter Counter"):
-        word = gr.Textbox(label="Word")
-        letter = gr.Textbox(label="Letter")
-        count = gr.Number(label="Count")
-        btn = gr.Button("Count")
-        btn.click(letter_counter, [word, letter], count)
+                    # Hero selection
+                    with gr.Row():
+                        hero_dropdown = gr.Dropdown(
+                            label="🦸 Select a Hero", choices=[], interactive=True
+                        )
 
-    with gr.Tab("Reverse Text"):
-        input_text = gr.Textbox(label="Text")
-        output_text = gr.Textbox(label="Reversed")
-        btn2 = gr.Button("Reverse")
-        btn2.click(reverse_text, input_text, output_text)
+                        load_button.click(
+                            fn=load_book_content,
+                            inputs=[book_dropdown],
+                            outputs=[
+                                book_name,
+                                book_content,
+                                heroes,
+                                hero_dropdown,
+                                status_markdown,
+                            ],
+                        )
+
+                        def update_hero_selection(
+                            hero,
+                        ):
+                            """Update selected hero."""
+                            return hero
+
+                        hero_dropdown.change(
+                            fn=update_hero_selection,
+                            inputs=[hero_dropdown],
+                            outputs=[selected_hero],
+                        )
+
+                    with gr.Row():
+                        lang_textbox = gr.Textbox(
+                            label="🌐 Language Prompt",
+                            value=i18n("lang_prompt"),
+                        )
+
+                    with gr.Row():
+                        gr.Markdown(
+                            "💡 **Tip:** You can change the language prompt to make the chatbot reply in your favorite language!<br>"
+                            "For example, try 'Please respond in Japanese.' or '日本語で答えて。' 🌏<br>"
+                            "<br>"
+                            "🔄 **Note:** Once you start chatting, you can't change the book or hero. <br>"
+                            "If you want to pick a different one, just hit the reset button and start fresh! 😊<br>"
+                        )
+
+                with gr.Column(scale=2):
+                    # Chat interface
+                    chat_interface = gr.ChatInterface(
+                        fn=custom_respond,
+                        additional_inputs=[
+                            book_dropdown,
+                            book_content,
+                            hero_dropdown,
+                            lang_textbox,
+                        ],
+                        type="messages",
+                    )
+
+                    reset_button = gr.Button("Reset", variant="secondary")
+                    reset_button.click(
+                        lambda: (
+                            gr.update(value=""),
+                            gr.update(value=""),
+                            gr.update(choices=[], value=None),
+                            gr.update(value=i18n("lang_prompt")),
+                            "Status reset.",
+                            [],
+                        ),
+                        outputs=[
+                            book_dropdown,
+                            book_content,
+                            hero_dropdown,
+                            lang_textbox,
+                            status_markdown,
+                            chat_interface.chatbot_value,
+                        ],
+                    )
+
+        with gr.Tab("List Books"):
+            gr.Markdown("📚 Get the list of available books.")
+            btn = gr.Button("Get")
+            output_text = gr.Textbox(label="Books")
+            btn.click(get_book_list, None, output_text)
+
+        with gr.Tab("Book Content"):
+            gr.Markdown("📖 Get the content of a book by its name.")
+            book_name = gr.Textbox(label="Book Name")
+            book_len = gr.Number(label="Max Length", value=1000)
+            book_content = gr.Textbox(label="Book Content", lines=20)
+            btn = gr.Button("Get")
+            btn.click(get_book_content, [book_name, book_len], book_content)
+
+    return demo
+
 
 if __name__ == "__main__":
-    # Launch the Gradio app with MCP server enabled
-    demo.launch(mcp_server=True)
+    demo = gradio_ui()
+
+    # Launch the Gradio app with MCP server enabled.
+    # NOTE: It is required to restart the app when you add or remove MCP tools.
+    demo.launch(i18n=i18n, mcp_server=True)

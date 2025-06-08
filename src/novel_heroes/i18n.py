@@ -1,0 +1,45 @@
+import gradio as gr
+
+# NOTE: LLM often does not follow the instruction "Respond in the same language as the user's message."
+#   However, if you explicitly specify the target language (e.g., "日本語で応答して。"),
+#   it usually responds correctly in that language.
+
+# https://www.gradio.app/main/guides/internationalization
+i18n = gr.I18n(
+    en={"lang_prompt": "Please respond in English."},
+    am={"lang_prompt": "እባክዎ በአማርኛ ይምላ."},
+    ar={"lang_prompt": "يرجى الرد باللغة العربية."},
+    bg={"lang_prompt": "Моля, отговорете на български."},
+    bn={"lang_prompt": "অনুগ্রহ করে বাংলায় উত্তর দিন।"},
+    cs={"lang_prompt": "Prosím, odpovězte česky."},
+    da={"lang_prompt": "Venligst svar på dansk."},
+    de={"lang_prompt": "Bitte antworte auf Deutsch."},
+    el={"lang_prompt": "Παρακαλώ απαντήστε στα ελληνικά."},
+    es={"lang_prompt": "Por favor, responde en español."},
+    fi={"lang_prompt": "Vastaa suomeksi."},
+    fr={"lang_prompt": "Veuillez répondre en français."},
+    he={"lang_prompt": "אנא השב בעברית."},
+    hi={"lang_prompt": "कृपया हिंदी में उत्तर दें।"},
+    hu={"lang_prompt": "Kérem, válaszoljon magyarul."},
+    id={"lang_prompt": "Silakan jawab dalam bahasa Indonesia."},
+    it={"lang_prompt": "Per favore, rispondi in italiano."},
+    ja={"lang_prompt": "日本語で応答してください。"},
+    ko={"lang_prompt": "한국어로 대답해주세요."},
+    ms={"lang_prompt": "Sila jawab dalam Bahasa Melayu."},
+    nl={"lang_prompt": "Beantwoord alstublieft in het Nederlands."},
+    no={"lang_prompt": "Vennligst svar på norsk."},
+    pl={"lang_prompt": "Proszę odpowiedzieć po polsku."},
+    pt={"lang_prompt": "Por favor, responda em português."},
+    ro={"lang_prompt": "Vă rugăm să răspundeți în română."},
+    ru={"lang_prompt": "Пожалуйста, отвечайте на русском."},
+    sv={"lang_prompt": "Vänligen svara på svenska."},
+    sw={"lang_prompt": "Tafadhali jibu kwa Kiswahili."},
+    ta={"lang_prompt": "தயவு செய்து தமிழில் பதிலளிக்கவும்."},
+    te={"lang_prompt": "దయచేసి తెలుగు లో సమాధానం ఇవ్వండి."},
+    th={"lang_prompt": "กรุณาตอบเป็นภาษาไทย."},
+    tl={"lang_prompt": "Mangyaring sumagot sa Tagalog."},
+    tr={"lang_prompt": "Lütfen Türkçe cevap verin."},
+    ur={"lang_prompt": "براہ کرم اردو میں جواب دیں۔"},
+    vi={"lang_prompt": "Vui lòng trả lời bằng tiếng Việt."},
+    zh={"lang_prompt": "请用中文回答。"},
+)

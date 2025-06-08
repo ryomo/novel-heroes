@@ -18,3 +18,7 @@ dev = [
     "transformers>=4.52.4",
     "vllm>=0.9.0.1",
 ]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"

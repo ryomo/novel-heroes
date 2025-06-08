@@ -10,6 +10,9 @@ app_file: app.py
 pinned: false
 license: mit
 short_description: WIP
+tags:
+  - agent-demo-track
+  - mcp-server-track
 ---
 
 <!-- Check out the configuration reference at https://huggingface.co/docs/hub/spaces-config-reference -->
@@ -31,24 +34,6 @@ uv sync --frozen
 - If you don't need to develop Modal integration, you can add `--no-dev` to the command above to skip installing the development dependencies.
 
 
-## Gradio
-
-
-### Run locally
-
-```sh
-uv run gradio app.py
-```
-
-### Deploy
-
-```sh
-uv export --format requirements-txt --no-dev > requirements.txt
-git add requirements.txt
-git commit -m "Update requirements.txt"
-git push
-```
-
 
 ## Modal
 
@@ -66,9 +51,9 @@ git push
 2. Create a new token. The token should have `read` access.
 3. Go to Modal dashboard and open "Secrets" page.
 4. Create a new secret with the choice of `Custom` with the following.
-    - Name: "huggingface-secret"
-    - Environment Variable:
-        - Key: `HUGGINGFACE_TOKEN`, Value: `<your-huggingface-token>`
+  - Name: "huggingface-secret"
+  - Environment Variable:
+    - Key: `HF_TOKEN`, Value: `<your-huggingface-token>`
 
 
 ### Run on Modal:
@@ -95,3 +80,40 @@ This is useful for testing the deployed app.
 ```sh
 uv run modal/invoke.py
 ```
+
+
+## Gradio
+
+### Run locally
+
+```sh
+uv run gradio app.py
+```
+
+### Setup environment variables on Hugging Face Spaces
+
+1. Go to Hugging Face Spaces and open the "Settings" page.
+2. Add "New variable" with the name `MCP_SERVER_URL` and paste the URL of the Modal MCP server.
+   - In my case, it is `https://agents-mcp-hackathon-novel-heroes.hf.space/gradio_api/mcp/sse`.
+
+### Deploy
+
+```sh
+uv export --format requirements-txt --no-dev --no-editable --no-hashes --no-emit-project > requirements.txt
+git add requirements.txt
+git commit -m "Update requirements.txt"
+git push
+```
+
+
+## Acknowledgements
+
+### Gemma3
+
+Gemma3 is a powerful AI model that powers this application. It is developed by Google and is available on Hugging Face. You can find more information about Gemma3 [here](https://ai.google.dev/gemma/docs/core).
+
+### Project Gutenberg
+
+These eBooks are downloaded from Project Gutenberg, which provides free access to a vast collection of public domain books.
+
+Please note that robot access is allowed only if you follow the rules in this document: [Robot Access to Pages](https://www.gutenberg.org/policy/robot_access.html)

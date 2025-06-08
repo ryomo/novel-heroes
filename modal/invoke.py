@@ -35,7 +35,7 @@ if ENABLE_STREAMING:
 
 else:
     """Non-streaming version"""
-    response = model.chat.remote(chat_history)
+    response = model.generate.remote(chat_history)
     print("AI:", response)
 
 

@@ -1363,7 +1363,7 @@ wheels = [
 [[package]]
 name = "novel-heroes"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "gradio", extra = ["mcp"] },
     { name = "modal" },
