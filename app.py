@@ -112,7 +112,7 @@ def gradio_ui():
         with gr.Tab("Chat"):
             # Title
             with gr.Row():
-                gr.Markdown("# Novel Heroes Chatbot")
+                gr.Markdown("# Novel Heroes")
 
             # Status
             with gr.Row():
