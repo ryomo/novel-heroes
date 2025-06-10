@@ -200,6 +200,7 @@ def gradio_ui():
                             lang_textbox,
                         ],
                         type="messages",
+                        autofocus=False
                     )
 
                     reset_button = gr.Button("Reset", variant="secondary")
