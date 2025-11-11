@@ -43,7 +43,8 @@ MAX_MODEL_TOKENS = 128 * 1024  # Gemma-3-4B~ has 128K context length
 MAX_OUTPUT_TOKENS = 512
 
 image = (
-    # https//hub.docker.com/layers/nvidia/cuda/12.8.1-devel-ubuntu24.04/images/sha256-4b9ed5fa8361736996499f64ecebf25d4ec37ff56e4d11323ccde10aa36e0c43
+    # https://hub.docker.com/r/nvidia/cuda/tags?name=12.8
+    # https://hub.docker.com/layers/nvidia/cuda/12.8.1-devel-ubuntu24.04
     modal.Image.from_registry("nvidia/cuda:12.8.1-devel-ubuntu24.04", add_python="3.12")
     .pip_install(
         [
@@ -140,7 +141,10 @@ class VLLMModel:
 
     @modal.method()
     def generate_stream(self, chat_history):
-        """Generate a streaming response"""
+        """
+        Generate a streaming response
+        NOTE: This function may NOT generate streaming output as expected
+        """
         formatted_text = self._get_formatted_text(chat_history)
 
         input_token_len = self._check_input_length(formatted_text)
