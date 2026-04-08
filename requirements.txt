@@ -127,7 +127,7 @@ packaging==25.0
     #   huggingface-hub
 pandas==2.3.0
     # via gradio
-pillow==11.2.1
+pillow==12.1.1
     # via gradio
 propcache==0.3.1
     # via
