@@ -118,7 +118,7 @@ numpy==2.2.6
     # via
     #   gradio
     #   pandas
-orjson==3.10.18
+orjson==3.11.6
     # via gradio
 packaging==25.0
     # via
