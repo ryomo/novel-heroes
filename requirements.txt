@@ -103,7 +103,7 @@ markupsafe==3.0.2
     # via
     #   gradio
     #   jinja2
-mcp==1.9.0
+mcp==1.23.0
     # via gradio
 mdurl==0.1.2
     # via markdown-it-py
