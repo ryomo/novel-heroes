@@ -4,7 +4,7 @@ aiofiles==24.1.0
     # via gradio
 aiohappyeyeballs==2.6.1
     # via aiohttp
-aiohttp==3.12.9
+aiohttp==3.13.4
     # via modal
 aiosignal==1.3.2
     # via aiohttp
